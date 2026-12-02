@@ -35,6 +35,7 @@ import {
   TrendingUp,
   Play,
   Twitter,
+  FileCode2,
 } from 'lucide-react';
 
 interface RichEditorProps {
@@ -77,6 +78,7 @@ function Divider() {
 export function RichEditor({ content = '', onChange, placeholder = 'Start writing your article...' }: RichEditorProps) {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [htmlMode, setHtmlMode] = useState(false);
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -193,8 +195,20 @@ export function RichEditor({ content = '', onChange, placeholder = 'Start writin
     editor.chain().focus().insertContent(`<p>[tweet:${trimmed}]</p>`).run();
   };
 
-  const words = editor.storage.characterCount.words();
-  const chars = editor.storage.characterCount.characters();
+  const toggleHtmlMode = () => {
+    if (htmlMode) {
+      editor.commands.setContent(content || '', false);
+      setHtmlMode(false);
+    } else {
+      setHtmlMode(true);
+    }
+  };
+
+  const plainFromHtml = content ? content.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  const words = htmlMode
+    ? (plainFromHtml ? plainFromHtml.split(/\s+/).length : 0)
+    : editor.storage.characterCount.words();
+  const chars = htmlMode ? plainFromHtml.length : editor.storage.characterCount.characters();
   const readTime = Math.max(1, Math.ceil(words / 250));
 
   return (
@@ -304,6 +318,23 @@ export function RichEditor({ content = '', onChange, placeholder = 'Start writin
           <Redo2 className="w-4 h-4" />
         </ToolbarButton>
 
+        <Divider />
+
+        <button
+          type="button"
+          onClick={toggleHtmlMode}
+          aria-pressed={htmlMode}
+          title={htmlMode ? 'Switch back to Visual editor' : 'Edit raw HTML (preserves callouts & code classes)'}
+          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-mono font-bold transition-colors ${
+            htmlMode
+              ? 'bg-black text-[#FFE642]'
+              : 'text-ink-muted hover:text-ink hover:bg-surface-overlay'
+          }`}
+        >
+          <FileCode2 className="w-3.5 h-3.5" />
+          HTML
+        </button>
+
         {/* Word count */}
         <div className="ml-auto flex items-center gap-4 text-[11px] text-ink-muted">
           <span>{words.toLocaleString()} words</span>
@@ -313,7 +344,18 @@ export function RichEditor({ content = '', onChange, placeholder = 'Start writin
       </div>
 
       {/* Editor */}
-      <EditorContent editor={editor} />
+      {htmlMode ? (
+        <textarea
+          aria-label="Raw HTML content"
+          value={content}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="<p>Paste or edit raw article HTML here...</p>"
+          spellCheck={false}
+          className="w-full min-h-[500px] p-5 bg-[#0F172A] text-[#E2E8F0] font-mono text-xs leading-relaxed focus:outline-none resize-y"
+        />
+      ) : (
+        <EditorContent editor={editor} />
+      )}
 
       {/* Bottom bar */}
       <div className="px-4 py-2 border-t border-surface-border bg-surface-overlay/30 flex flex-wrap gap-4 text-[10px] text-ink-faint">
