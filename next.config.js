@@ -65,11 +65,36 @@ const nextConfig = {
           { key: 'Content-Security-Policy', value: 'frame-ancestors *' },
         ],
       },
+      {
+        // Keep generated OG & social card routes out of Google Search Console indexing reports
+        source: '/:path*/og',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/:path*/opengraph-image',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/opengraph-image',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/twitter-image',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
     ];
   },
   async redirects() {
     return [
-      // Article renamed (slug + category) â€” Google still has the old URL indexed.
+      // Article renamed (slug + category) - Google still has the old URL indexed.
       {
         source: '/political-markets/polymarket-lp-rewards-explained(.*)',
         destination: '/prediction-markets/polymarket-lp-rewards-guide',
@@ -81,8 +106,12 @@ const nextConfig = {
         destination: '/economic-analysis/understanding-liquidity-in-kalshi-polymarket',
         permanent: true,
       },
-      // Combos content consolidation: duplicate step-by-step articles 301 into
-      // the main guide (it held 11k impressions vs 1.2k + 133 for the copies).
+      {
+        source: '/articles/understanding-liquidity-in-prediction-markets-why-it-matters',
+        destination: '/economic-analysis/understanding-liquidity-in-kalshi-polymarket',
+        permanent: true,
+      },
+      // Combos content consolidation: duplicate step-by-step articles redirect into main guide.
       {
         source: '/articles/how-kalshi-combos-actually-work-step-by-step',
         destination: '/platform-reviews/how-do-kalshi-combos-work-the-complete-guide-to-kalshi-combo-bets-parlays-rules-',
@@ -91,6 +120,45 @@ const nextConfig = {
       {
         source: '/research/how-kalshi-combos-actually-work-step-by-step',
         destination: '/platform-reviews/how-do-kalshi-combos-work-the-complete-guide-to-kalshi-combo-bets-parlays-rules-',
+        permanent: true,
+      },
+      // GSC 5xx & 404 cleanup: moved Pronostyx Bitcoin & two-sided trading posts -> live Bitcoin Pronostyx guide
+      {
+        source: '/crypto-sentiment/pronostyx-bitcoin-prediction-market-two-sided-trading',
+        destination: '/crypto-sentiment/how-to-trade-bitcoin-crypto-prediction-markets-pronostyx',
+        permanent: true,
+      },
+      {
+        source: '/strategy/two-sided-bitcoin-prediction-market-trading-pronostyx-yes-no-contracts',
+        destination: '/crypto-sentiment/how-to-trade-bitcoin-crypto-prediction-markets-pronostyx',
+        permanent: true,
+      },
+      // GSC 404 cleanup: old sports arbitrage paths -> live arbitrage calculator & scanner guide
+      {
+        source: '/articles/5-cross-platform-sports-arbitrage-strategies-polymarket-kalshi',
+        destination: '/how-to-guides/kalshi-arbitrage-calculator-finder-polymarket-scanner',
+        permanent: true,
+      },
+      {
+        source: '/prediction-markets/5-cross-platform-sports-arbitrage-strategies-polymarket-kalshi',
+        destination: '/how-to-guides/kalshi-arbitrage-calculator-finder-polymarket-scanner',
+        permanent: true,
+      },
+      // GSC 404 cleanup: truncated & old 5-minute BTC trader analysis slugs -> live verified analysis slug
+      {
+        source: '/crypto-sentiment/how-a-polymarket-trader-made-14000-on-btc-5-minute-markets-a-verified-api-analys',
+        destination: '/crypto-sentiment/polymarket-btc-5-minute-markets-verified-analysis',
+        permanent: true,
+      },
+      {
+        source: '/crypto-sentiment/how-a-polymarket-trader-made-14000-on-btc-5-minute-markets-a-verified-api-analysis',
+        destination: '/crypto-sentiment/polymarket-btc-5-minute-markets-verified-analysis',
+        permanent: true,
+      },
+      // GSC 404 cleanup: legacy 2024 political post -> live evergreen political prediction markets guide
+      {
+        source: '/articles/political-prediction-markets-2024-what-changed',
+        destination: '/political-markets/election-prediction-markets-how-to-trade-political-events',
         permanent: true,
       },
     ];

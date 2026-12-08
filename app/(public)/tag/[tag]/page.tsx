@@ -1,8 +1,10 @@
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { ChevronRight, Tag } from 'lucide-react';
 import { ArticleCard } from '@/components/ArticleCard';
 import { getPublishedArticles, getAuthors, getCategories } from '@/lib/db';
+import { cachedByKey, slimArticles } from '@/lib/isolate-cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,42 +13,83 @@ interface Props {
 }
 
 function decodeTag(raw: string): string {
-  return decodeURIComponent(raw).toLowerCase();
+  try {
+    return decodeURIComponent(raw).trim().toLowerCase();
+  } catch {
+    return raw.trim().toLowerCase();
+  }
 }
 
 function displayTag(raw: string): string {
   const decoded = decodeTag(raw);
   return decoded
     .split(/[\s-]+/)
+    .filter(Boolean)
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const tag = displayTag(params.tag);
+const getTagDirectory = cachedByKey(
+  'tag-directory',
+  10 * 60 * 1000,
+  async () => {
+    const [allArticles, authors, categories] = await Promise.all([
+      getPublishedArticles(),
+      getAuthors(),
+      getCategories(),
+    ]);
+    return {
+      articles: slimArticles(allArticles),
+      authors,
+      categories,
+    };
+  }
+);
+
+async function getArticlesForTag(rawTag: string) {
+  const tag = decodeTag(rawTag);
+  if (!tag) return { tag: '', articles: [], authors: [], categories: [] };
+  const data = await getTagDirectory('all');
+  const matching = data.articles.filter((a) =>
+    (a.tags ?? []).some((t) => t.trim().toLowerCase() === tag)
+  );
   return {
-    title: `${tag} Articles`,
-    description: `All articles tagged "${tag}" on Predictions Market Fans — analysis, guides, and data-driven commentary.`,
-    alternates: { canonical: `https://predictionsmarketfans.com/tag/${encodeURIComponent(decodeTag(params.tag))}` },
-    // Tag archives are thin duplicates of article listings — don't index,
+    tag,
+    articles: matching,
+    authors: data.authors,
+    categories: data.categories,
+  };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const display = displayTag(params.tag);
+  const { tag, articles } = await getArticlesForTag(params.tag);
+
+  if (!tag || articles.length === 0) {
+    return {
+      title: 'Tag Not Found',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  return {
+    title: `${display} Articles`,
+    description: `All articles tagged "${display}" on Predictions Market Fans: analysis, guides, and data-driven commentary.`,
+    alternates: { canonical: `https://predictionsmarketfans.com/tag/${encodeURIComponent(tag)}` },
+    // Tag archives are thin duplicates of article listings: don't index,
     // but keep following links to the articles they point to.
     robots: { index: false, follow: true },
   };
 }
 
 export default async function TagPage({ params }: Props) {
-  const tag = decodeTag(params.tag);
   const display = displayTag(params.tag);
+  const { tag, articles: tagArticles, authors, categories } = await getArticlesForTag(params.tag);
 
-  const [allArticles, authors, categories] = await Promise.all([
-    getPublishedArticles(),
-    getAuthors(),
-    getCategories(),
-  ]);
-
-  const tagArticles = allArticles.filter((a) =>
-    (a.tags ?? []).some((t) => t.toLowerCase() === tag)
-  );
+  // Return a clean HTTP 404 for nonexistent/empty tags (e.g. /tag/astra) instead of 5xx or soft-404
+  if (!tag || tagArticles.length === 0) {
+    notFound();
+  }
 
   const authorMap = new Map(authors.map((a) => [a.id, a]));
   const categoryMap = new Map(categories.map((c) => [c.slug, c]));
@@ -74,25 +117,16 @@ export default async function TagPage({ params }: Props) {
       </div>
 
       {/* Articles */}
-      {tagArticles.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {tagArticles.map((article) => (
-            <ArticleCard
-              key={article.id}
-              article={article}
-              author={authorMap.get(article.authorId)}
-              category={categoryMap.get(article.categorySlug)}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="text-center py-20">
-          <p className="text-ink-secondary text-lg">No articles with this tag yet.</p>
-          <Link href="/articles" className="text-black hover:text-black/80 mt-2 inline-block">
-            Browse all articles →
-          </Link>
-        </div>
-      )}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {tagArticles.map((article) => (
+          <ArticleCard
+            key={article.id}
+            article={article}
+            author={authorMap.get(article.authorId)}
+            category={categoryMap.get(article.categorySlug)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
