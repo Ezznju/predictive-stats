@@ -90,6 +90,14 @@ const nextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
+      {
+        // Prevent Cloudflare edge HTML rewriting (e.g. Web Analytics beacon.min.js)
+        // from mutating OpenAI domain verification HTML bytes.
+        source: '/openai-business-profile-ed201781d376ed6ff0440ab40803e10c6f08004842d6ecf5bd52da6fb2dd2d5d.html',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate, no-transform' },
+        ],
+      },
     ];
   },
   async redirects() {
